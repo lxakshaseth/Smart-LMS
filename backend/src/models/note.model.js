@@ -67,8 +67,8 @@ const noteSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Pre-save hook to ensure user and ownerId stay in sync
-noteSchema.pre("save", function (next) {
+// Pre-validate hook to ensure user, ownerId, and createdBy stay in sync (Mongoose 9: no next callback)
+noteSchema.pre("validate", function () {
   if (this.ownerId && !this.user) {
     this.user = this.ownerId;
   } else if (this.user && !this.ownerId) {
@@ -77,7 +77,6 @@ noteSchema.pre("save", function (next) {
   if (!this.createdBy) {
     this.createdBy = this.ownerId || this.user;
   }
-  next();
 });
 
 noteSchema.index({ ownerId: 1, visibility: 1, updatedAt: -1 });

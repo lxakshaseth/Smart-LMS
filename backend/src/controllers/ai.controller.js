@@ -156,7 +156,10 @@ Explanation: ...`;
 async function saveAiNote({ userId, type, topic, content }) {
   const label = type === "summary" ? "Summary" : "Notes";
   return await Note.create({
+    ownerId: userId,
     user: userId,
+    createdBy: userId,
+    visibility: "private",
     title: `${label}: ${topic}`,
     content,
     subject: getSubjectFromTopic(topic),
@@ -437,7 +440,7 @@ const studyMode = async (req, res) => {
         { role: "user", content: buildStudyPrompt(type, topic) }
       ],
       temperature: 0.35,
-      max_tokens: type === "summary" ? 900 : 1800
+      max_tokens: type === "summary" ? 1200 : 2400
     });
 
     const content = completion.choices[0].message.content?.trim();
@@ -481,14 +484,16 @@ const studyMode = async (req, res) => {
 
   } catch (error) {
     console.error("STUDY MODE ERROR:", error);
-    const timedOut = error.message === "AI Timeout";
+    const msg = error?.message || "";
+    const timedOut = msg.includes("Timeout");
+    const missingKey = msg.includes("GROQ_API_KEY") || msg === "AI_API_KEY_MISSING";
     res.status(error.status || (timedOut ? 504 : 502)).json({
       success: false,
-      message: error.message === "AI_API_KEY_MISSING"
+      message: missingKey
         ? "AI API key is missing in backend .env"
         : timedOut
           ? "AI service timed out. Please try again."
-          : "AI service is unavailable right now. Please try again."
+          : (msg || "AI service is unavailable right now. Please try again.")
     });
   }
 };
@@ -566,14 +571,16 @@ const generateQuiz = async (req, res) => {
 
   } catch (error) {
     console.error("QUIZ ERROR:", error);
-    const timedOut = error.message === "AI Timeout";
+    const msg = error?.message || "";
+    const timedOut = msg.includes("Timeout");
+    const missingKey = msg.includes("GROQ_API_KEY") || msg === "AI_API_KEY_MISSING";
     res.status(error.status || (timedOut ? 504 : 502)).json({
       success: false,
-      message: error.message === "AI_API_KEY_MISSING"
+      message: missingKey
         ? "AI API key is missing in backend .env"
         : timedOut
           ? "AI service timed out. Please try again."
-          : "AI service is unavailable right now. Please try again."
+          : (msg || "AI service is unavailable right now. Please try again.")
     });
   }
 };
