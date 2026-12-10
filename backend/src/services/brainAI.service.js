@@ -1,4 +1,3 @@
-const OpenAI = require("openai");
 require("dotenv").config();
 
 // =======================================================
@@ -40,20 +39,12 @@ function extractJSON(text) {
 // 🔄 SAFE GROQ CALL (EXCLUSIVE GROQ)
 // =======================================================
 
+const { DEFAULT_GROQ_MODEL, safeGroqCall: safeGroqChat } = require("../utils/groq.utils");
+
 async function safeGroqCall(messages, temperature = 0.5) {
   try {
-    if (!process.env.GROQ_API_KEY) {
-      throw new Error("GROQ_API_KEY is missing in .env file.");
-    }
-
-    const groq = new OpenAI({
-      apiKey: process.env.GROQ_API_KEY,
-      baseURL: "https://api.groq.com/openai/v1"
-    });
-    const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
-
-    const completion = await groq.chat.completions.create({
-      model,
+    const completion = await safeGroqChat({
+      model: process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL,
       messages,
       temperature,
     });

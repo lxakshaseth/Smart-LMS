@@ -1,21 +1,5 @@
-const OpenAI = require("openai");
 require("dotenv").config();
-
-/**
- * Gets configured Groq client
- */
-function getGroqClient() {
-  if (!process.env.GROQ_API_KEY) {
-    const err = new Error("GROQ_API_KEY is missing in backend environment variables.");
-    err.status = 500;
-    throw err;
-  }
-
-  return new OpenAI({
-    apiKey: process.env.GROQ_API_KEY,
-    baseURL: "https://api.groq.com/openai/v1"
-  });
-}
+const { DEFAULT_GROQ_MODEL, safeGroqCall } = require("../../utils/groq.utils");
 
 /**
  * Calculates dynamic max output tokens based on question count to prevent truncation.
@@ -32,29 +16,23 @@ function calculateMaxTokens(questionCount) {
  * Executes Groq API call for MCQ generation with high entropy parameters and retry mechanism.
  */
 async function callGroqMCQ({ systemPrompt, userPrompt }, questionCount = 10, maxRetries = 3) {
-  const client = getGroqClient();
-  const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+  const model = process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL;
   const max_tokens = calculateMaxTokens(questionCount);
 
   let lastError = null;
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const completion = await Promise.race([
-        client.chat.completions.create({
-          model,
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: userPrompt }
-          ],
-          temperature: 0.7,
-          top_p: 0.95,
-          max_tokens
-        }),
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("Groq API Timeout")), 45000)
-        )
-      ]);
+      const completion = await safeGroqCall({
+        model,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ],
+        temperature: 0.7,
+        top_p: 0.95,
+        max_tokens
+      }, 45000);
 
       const content = completion.choices?.[0]?.message?.content?.trim();
       if (!content) {

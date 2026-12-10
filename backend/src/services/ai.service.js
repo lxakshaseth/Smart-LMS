@@ -1,18 +1,5 @@
-const OpenAI = require("openai");
 require("dotenv").config();
-
-// =====================================================
-// GROQ CLIENT SETUP
-// =====================================================
-function getGroqClient() {
-  if (!process.env.GROQ_API_KEY) {
-    throw new Error("GROQ_API_KEY is missing in .env file.");
-  }
-  return new OpenAI({
-    apiKey: process.env.GROQ_API_KEY,
-    baseURL: "https://api.groq.com/openai/v1"
-  });
-}
+const { DEFAULT_GROQ_MODEL, safeGroqCall } = require("../utils/groq.utils");
 
 // =====================================================
 // UTILITY: CLEAN MARKDOWN (For JSON safety)
@@ -57,10 +44,9 @@ function safeJSONParse(text) {
 async function generateAIResponse(prompt, options = {}) {
   try {
     const systemPrompt = options.system || "You are an intelligent academic AI system. Return clean JSON when requested. Never include markdown unless asked.";
-    const client = getGroqClient();
-    const model = options.model || process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+    const model = options.model || process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL;
 
-    const response = await client.chat.completions.create({
+    const response = await safeGroqCall({
       model,
       messages: [
         { role: "system", content: systemPrompt },
@@ -96,9 +82,8 @@ async function generateStructuredResponse(prompt) {
 // =====================================================
 async function solveQuestion(question) {
   try {
-    const client = getGroqClient();
-    const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
-    const response = await client.chat.completions.create({
+    const model = process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL;
+    const response = await safeGroqCall({
       model,
       messages: [
         {
@@ -112,7 +97,7 @@ async function solveQuestion(question) {
         }
       ],
       temperature: 0.3,
-      max_tokens: 1000
+      max_tokens: 1500
     });
 
     return response.choices[0].message.content;

@@ -4,80 +4,9 @@ const Note = require("../models/note.model");
 const Tesseract = require("tesseract.js");
 const pdfParse = require("pdf-parse");
 const fs = require("fs");
-const OpenAI = require("openai");
 const mongoose = require("mongoose");
 const { getCurrentTargetExam } = require("../utils/targetExam.utils");
-
-/* ===============================
-   GROQ CONFIG
-=============================== */
-
-const getGroqClient = () => {
-  if (!process.env.GROQ_API_KEY) {
-    const error = new Error("GROQ_API_KEY is missing in .env file.");
-    error.status = 500;
-    throw error;
-  }
-  return new OpenAI({
-    apiKey: process.env.GROQ_API_KEY,
-    baseURL: "https://api.groq.com/openai/v1"
-  });
-};
-
-/* ===============================
-   SAFE GROQ CALL WITH AUTOMATIC MODEL FALLBACK
-=============================== */
-
-const GROQ_MODEL_FALLBACKS = [
-  process.env.GROQ_MODEL,
-  "llama-3.3-70b-versatile",
-  "llama-3.1-8b-instant",
-  "llama-3.2-3b-preview",
-  "llama-3.2-11b-vision-preview",
-  "qwen-2.5-32b",
-  "deepseek-r1-distill-llama-70b"
-].filter(Boolean);
-
-async function safeGroqCall(config) {
-  const client = getGroqClient();
-  const modelsToTry = config.model ? [config.model, ...GROQ_MODEL_FALLBACKS] : GROQ_MODEL_FALLBACKS;
-
-  let lastErr = null;
-  for (const targetModel of Array.from(new Set(modelsToTry))) {
-    try {
-      return await Promise.race([
-        client.chat.completions.create({
-          ...config,
-          model: targetModel
-        }),
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("Groq Timeout")), 30000)
-        )
-      ]);
-    } catch (err) {
-      lastErr = err;
-      const errMsg = err?.message || "";
-      const status = err?.status || err?.statusCode;
-      const isModelError =
-        status === 400 ||
-        status === 404 ||
-        errMsg.includes("404") ||
-        errMsg.includes("400") ||
-        errMsg.includes("decommissioned") ||
-        errMsg.includes("deprecated") ||
-        errMsg.includes("does not exist") ||
-        errMsg.includes("model_not_found") ||
-        errMsg.includes("not found");
-
-      if (isModelError) {
-        console.warn(`Groq Model ${targetModel} unavailable (${errMsg.slice(0, 80)}), trying next fallback...`);
-        continue;
-      }
-      throw err;
-    }
-  }
-  throw lastErr;
-}
+const { DEFAULT_GROQ_MODEL, safeGroqCall } = require("../utils/groq.utils");
 
 /* ===============================
    HELPERS
@@ -409,7 +338,7 @@ const askAI = async (req, res) => {
     });
 
     const completion = await safeGroqCall({
-      model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
+      model: process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL,
       messages: [
         {
           role: "system",
@@ -434,7 +363,7 @@ Keep your answers clear, accurate, well-structured, helpful, and student-friendl
         },
         ...cleanMessages
       ],
-      max_tokens: 1000
+      max_tokens: 2048
     });
 
     const reply = completion.choices[0].message.content;
