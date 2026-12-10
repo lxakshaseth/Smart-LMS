@@ -5,8 +5,8 @@ import { VideoItem } from "./VideoCard";
 interface VideoPlayerModalProps {
   video: VideoItem | null;
   onClose: () => void;
-  relatedVideos: VideoItem[];
-  onSelectVideo: (video: VideoItem) => void;
+  relatedVideos?: VideoItem[];
+  onSelectVideo?: (video: VideoItem) => void;
   isBookmarked: boolean;
   onToggleBookmark: (e: React.MouseEvent, video: VideoItem) => void;
 }
@@ -14,7 +14,7 @@ interface VideoPlayerModalProps {
 export default function VideoPlayerModal({
   video,
   onClose,
-  relatedVideos,
+  relatedVideos = [],
   onSelectVideo,
   isBookmarked,
   onToggleBookmark
@@ -35,8 +35,9 @@ export default function VideoPlayerModal({
   };
 
   // Generate AI next-topic suggestions based on video title
+  const firstWord = (video.title || "Topic").split(" ")[0] || "Topic";
   const aiTopics = [
-    `${video.title.split(" ")[0]} Practice Questions`,
+    `${firstWord} Practice Questions`,
     "Core Concepts Summary",
     "Interview Problems & Tricks",
     "Advanced Deep Dive"
@@ -146,7 +147,7 @@ export default function VideoPlayerModal({
                     key={i}
                     onClick={() => {
                       onClose();
-                      onSelectVideo({ ...video, title: topic });
+                      onSelectVideo?.({ ...video, title: topic });
                     }}
                     className="px-3 py-1 rounded-xl bg-card border border-primary/20 text-foreground hover:bg-primary hover:text-primary-foreground text-xs font-medium transition-all"
                   >
@@ -177,10 +178,10 @@ export default function VideoPlayerModal({
             </h3>
 
             <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1 scrollbar-thin">
-              {relatedVideos.map((item) => (
+              {(Array.isArray(relatedVideos) ? relatedVideos : []).map((item) => (
                 <div
                   key={item.videoId}
-                  onClick={() => onSelectVideo(item)}
+                  onClick={() => onSelectVideo?.(item)}
                   className="flex gap-3 p-2 rounded-xl hover:bg-muted/60 transition-all cursor-pointer group"
                 >
                   <div className="relative aspect-video w-28 rounded-lg overflow-hidden bg-muted flex-shrink-0">
