@@ -11,7 +11,7 @@ interface RecommendationPanelProps {
 export default function RecommendationPanel({
   targetExam,
   weakSubject,
-  recommendedQueries,
+  recommendedQueries = [],
   onSelectQuery
 }: RecommendationPanelProps) {
   return (
@@ -38,7 +38,7 @@ export default function RecommendationPanel({
 
         {/* Query Pills */}
         <div className="flex flex-wrap items-center gap-2">
-          {recommendedQueries.slice(0, 5).map((queryStr, idx) => (
+          {(Array.isArray(recommendedQueries) ? recommendedQueries : []).slice(0, 5).map((queryStr, idx) => (
             <button
               key={idx}
               onClick={() => onSelectQuery(queryStr)}

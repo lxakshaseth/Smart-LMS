@@ -75,24 +75,32 @@ export default function YouTube() {
         ]);
 
         if (bmRes.status === "fulfilled" && bmRes.value?.success) {
-          setBookmarkedVideos(bmRes.value.savedVideos || []);
+          setBookmarkedVideos(Array.isArray(bmRes.value.savedVideos) ? bmRes.value.savedVideos : []);
         } else {
           const localBm = localStorage.getItem("yt_bookmarks");
-          if (localBm) setBookmarkedVideos(JSON.parse(localBm));
+          if (localBm) {
+            const parsedBm = JSON.parse(localBm);
+            if (Array.isArray(parsedBm)) setBookmarkedVideos(parsedBm);
+          }
         }
 
         if (histRes.status === "fulfilled" && histRes.value?.success) {
-          setWatchHistory(histRes.value.watchHistory || []);
+          setWatchHistory(Array.isArray(histRes.value.watchHistory) ? histRes.value.watchHistory : []);
         } else {
           const localHist = localStorage.getItem("yt_history");
-          if (localHist) setWatchHistory(JSON.parse(localHist));
+          if (localHist) {
+            const parsedHist = JSON.parse(localHist);
+            if (Array.isArray(parsedHist)) setWatchHistory(parsedHist);
+          }
         }
 
         if (recRes.status === "fulfilled" && recRes.value?.success) {
           setRecData({
             targetExam: recRes.value.targetExam || targetExam,
             weakSubject: recRes.value.weakSubject || "None",
-            recommendedQueries: recRes.value.recommendedQueries || examMapping.recommendedQueries
+            recommendedQueries: Array.isArray(recRes.value.recommendedQueries)
+              ? recRes.value.recommendedQueries
+              : examMapping.recommendedQueries
           });
         }
       } catch (e) {
@@ -130,10 +138,11 @@ export default function YouTube() {
         }>(`/youtube/search?${queryParams.toString()}`);
 
         if (res && res.success) {
+          const nextVideos = Array.isArray(res.videos) ? res.videos : [];
           if (append) {
-            setVideos((prev) => [...prev, ...(res.videos || [])]);
+            setVideos((prev) => [...prev, ...nextVideos]);
           } else {
-            setVideos(res.videos || []);
+            setVideos(nextVideos);
           }
           setNextPageToken(res.nextPageToken || "");
         } else {
@@ -400,6 +409,10 @@ export default function YouTube() {
         <VideoPlayerModal
           video={selectedVideo}
           onClose={() => setSelectedVideo(null)}
+          relatedVideos={(videos.length > 0 ? videos : displayedVideos).filter(
+            (v) => v.videoId !== selectedVideo.videoId
+          )}
+          onSelectVideo={handleSelectVideo}
           isBookmarked={bookmarkedVideos.some((v) => v.videoId === selectedVideo.videoId)}
           onToggleBookmark={handleToggleBookmark}
         />
